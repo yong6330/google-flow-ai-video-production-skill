@@ -1,4 +1,4 @@
-# AI Video Production Skill
+# Google Flow AI Video Production Skill
 
 A Claude Code skill that takes a video from concept to delivery using AI-generated clips. It was distilled from a 30-cut music video made with Google Flow and edited with Python and FFmpeg. It pairs with [google-flow-browser-mcp](https://github.com/yong6330/google-flow-browser-mcp) but works with any clip generator.
 
@@ -32,9 +32,9 @@ The skill gives Claude a working pipeline and the rules that keep it honest. Cla
 Clone the repository and copy the skill folder into your Claude Code skills directory.
 
 ```sh
-git clone https://github.com/yong6330/ai-video-production-skill.git
+git clone https://github.com/yong6330/google-flow-ai-video-production-skill.git
 mkdir -p ~/.claude/skills
-cp -R ai-video-production-skill/ai-video-production ~/.claude/skills/
+cp -R google-flow-ai-video-production-skill/ai-video-production ~/.claude/skills/
 ```
 
 Restart Claude Code. The skill loads when you ask to make a music video or short film or ad from AI footage. It also loads when you ask to regenerate a shot or review AI clips or edit them together.
