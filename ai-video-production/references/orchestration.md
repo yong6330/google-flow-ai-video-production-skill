@@ -37,6 +37,8 @@ codex exec -m <model> -c 'model_reasoning_effort="low|medium|high"' -s workspace
 3. Check: the project folder contains only what you made; the user's Downloads folder has no strays; nothing outside the project folder was created.
 4. Browser tool: confirm the generation project contains only valid cards; rejected ones are in its trash (not emptied).
 5. Move approved-but-low-res previews to the system trash after the final files are verified.
+6. Final clean-up: get the list of clips the edit really uses from a dry run of the edit script, and keep only those plus the finals, scripts, docs, prompt records, logos and the source audio. If a kept clip lives in a folder you are deleting, move it, repoint the script, and run the dry run again. Before deleting browser tooling, make the render scripts independent of it (load Playwright lazily). Delete the automation Chrome profile only when the user is done with the tool, and only after quitting that Chrome.
+7. If deliverables go missing, check folder mtimes and `.DS_Store` writes (Finder) before assuming your own commands removed them; report what you find, and do not rebuild them unasked.
 
 ## Cross-session hand-offs
 

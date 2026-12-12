@@ -76,3 +76,44 @@ See the MCP repo's `docs/FLOW_UI_NOTES.md` for UI mechanics. Operational points:
 
 - Final names: `Cut01.mp4 … CutNN.mp4`; split shots as `Cut22a/Cut22b`. Same resolution/fps for all. Keep the base images (`cutNN_base.png`, `cutNN_end.png`) next to them.
 - Tell the editor: which cuts are green-screen inserts, which are two-part shots, which cuts have unavoidable flaws (e.g. "walks in place: use short", "bloom 1.7–3 s"), and the usable window of each cut.
+
+## 9. Naming and fixing inside Flow (added Dec 2026)
+
+- **Name every tile by cut as soon as it exists** ("C07 서윤 손 풀림", "LOC 골목 밤"). Generic captions like "Woman embracing man in alley" repeat and become ambiguous. Rename in the media detail view (title field, aria "수정 가능한 텍스트") or with `flow_rename_asset` / `flow_edit_media name:`.
+- **Fix or restyle by editing the existing media, not by generating again.** Open the media, press 수정, optionally pick a region (선택 / the object chips), type only what changes. The result becomes a new version in that media's history (기록), the original stays recoverable, and no new tile clutters the grid. MCP: `flow_edit_media`.
+- Edit mode resets quality to 사고 수준 보통: set 2K / 높음 again in the settings popover and verify `aria-checked` before submitting.
+- A whole-project style change (e.g. photoreal → semi-real webtoon) works as an edit pass: restyle the character portraits and bodies first (캐릭터 page, edit box "무엇을 변경하고 싶으신가요?"), get the look approved, then edit every location and cut with the same style prompt. Edit from the same kind of source (all photoreal, or all already-restyled); the same prompt on different sources gives different strengths.
+- Character page: images can be edited in place too; pick the source version from the history panel before editing.
+- Mirroring a shot to fix screen direction can be done in the same edit ("First mirror the whole image horizontally so that …; then …").
+- Prompts that start with a stable tag ("Cut 07. …") let scripts find media by the prompt shown in the detail view. Match on "Cut 07" without punctuation: some prompts continue with ", flashback".
+
+## 10. Flow frames-mode video in one tab (added Dec 2026)
+
+- Settings popover: 동영상 → 프레임 → 16:9 → model → 720p → 길이 slider (range input, step with arrow keys and read the "N초" label) → x1. The cost line updates live (Omni 1.2 Flash 720p: 12 credits for 4 s). The trigger label then reads "동영상 · 720p · 4초 … x1": check it before every submit.
+- The 시작/종료 buttons open a picker with an 애셋 검색 box. Search the tile name and click the button whose text exactly equals it. This is why tiles are named early. The picker closes itself, and the slot shows a chip.
+- QA without downloading: open the video's detail view, take the largest `<video>`, pause it, seek to 0/1/2/3/end with `seeked`, and screenshot the element. Jump between media with the rail button (`aria-label` = media name), then confirm the title and the "Cut NN video" prompt before capturing. Do not use "다음 미디어" for this: during the transition, frames from the previous clip get captured.
+- If the start image already shows the end state of the action (e.g. already smiling at camera), the model has nowhere to go and often drifts back. Either use the first seconds in the edit, or make the start frame the before state.
+- The detail-view rail is virtualized: only media near the current one have buttons, so a jump by `aria-label` can fail for far-away items. To go through every video, filter the grid to 동영상, open the newest, and press "다음 미디어" (JS click). Before each capture, wait until both the "Cut NN video" prompt id and the largest `<video>`'s `currentSrc` have changed.
+- In the detail view, the largest `<img>` is a history-panel tile, and the first one is the ORIGINAL version, not the latest edit. To see the current version, use the rail thumbnail or the frame picker.
+- Batches of 4–6 frames-mode jobs submitted back to back all finished in about 40 s each.
+- Video edit in Flow: the detail view of a video has its own box (이 동영상을 어떻게 수정할지 설명하세요…, Omni 1.2 Flash). The result becomes a new version in the same media's history. It cost 12 credits per edit in Dec 2026, and the UI shows no price: measure the balance before and after. It reliably removes or replaces small *objects* (decorative ❄ snowflake icons went away). It barely changes *motion or timing*: a falling tear and puffs of breath vapor stayed after one or two tries. Change those by regenerating with the negative in the prompt ("no visible breath, vapor or steam"), or by trimming in the edit. Do not keep paying for edit retries.
+- QA at 0.5 s steps (9 frames per 4 s clip, as a 3×3 grid, two clips per sheet) caught problems that 1 s sampling missed: breath vapor, decorative snowflakes, a head turn at 0.5 s.
+
+### 10.1 Single-tab 1080p download without touching ~/Downloads (Dec 2026)
+- Chrome's own download path always creates a temp `.com.google.Chrome.*` in ~/Downloads, even with Playwright `saveAs` or `Browser.setDownloadBehavior: deny`. If the user forbids files outside the project, do not let Chrome download at all.
+- Instead hook the page before clicking the 1080p option: wrap `URL.createObjectURL` to keep each Blob, and `HTMLAnchorElement.prototype.click` to swallow `a[download]` clicks on blob: URLs. Then read the blob in 4 MB slices (base64 via `page.evaluate`) and write it from Node into the project. ~40 s per 4 s clip; no credits spent.
+- Open a named media from the grid search box (`input[aria-label='검색']`, Enter, click the first "텍스트 일치" tile); walking the detail rail with 다음/이전 미디어 is slow and misses names.
+- Do not compile anything (swiftc etc.) for title cards on a strict-path machine: a compiler crash writes .ips crash reports to ~/Library/Logs/DiagnosticReports. Draw text on an OffscreenCanvas in the existing tab and write the PNG from Node.
+
+### 10.2 Notes from the JUNE v2 run (webtoon look)
+- Flow's "프롬프트 상자에 소재 추가" picker only renders recent items: type the asset name into its `input[aria-label='애셋 검색']` before matching the row, or older references (locations, characters) are "not found".
+- Omni 1.2 Flash sometimes inserts its own cut (wide → medium) inside a 4 s clip. Put "One single continuous shot from start to end, no cuts, no change of shot size or angle" in every video prompt, and check each download with `ffmpeg -vf "select='gt(scene,0.2)',showinfo"`; if a clip still jumps, use only the frames before the jump at normal speed (never stretch it: see editing.md, frame duplication reads as shake).
+- Read expressions, not just motion: a "scarf to his face" clip came back with a contented smile, which reads as comfort, not grief. Fix it with an in-place video edit (12 credits) that names the emotion and says "no smile".
+- Present/memory grammar that worked: present = locked or very slow push-in; memory = slow floating move, sepia; a 3-frame cream flash (`fade=t=in:d=0.125:color=0xF2E8D5`) only where a present cut enters a memory, and hard cuts back to the present.
+- Flow can reject a whole batch with "비정상적인 활동이 감지되었습니다" (unusual activity; not charged) when many jobs are submitted back to back by automation. Do not try to get around it (no faster retries, no tricks): stop, tell the user, and let them press the retry (↻) buttons themselves or submit later.
+- The settings popover remembers the last mode: after video work it opens in video mode without the 사고 수준 row. Click 이미지 inside the popover first, then read the image settings.
+- Memory prompts that say "the camera floats" or "handheld" give irregular wobble. Ask for "camera locked on a tripod, perfectly steady" and add no shake in the edit (the user rejects all screen shake).
+
+### 10.3 Flow grid and stills without downloading (Dec 2026)
+- The media-type list (전체 미디어 / 이미지 / 동영상 / 캐릭터 / 장면 …) now sits behind the "필터링 및 정렬 옵션" button. `getByText("이미지")` hits a hidden copy and times out; click that button, then the visible `.mat-mdc-list-item` with the text. Set it back to 전체 미디어 afterwards.
+- Image tiles in the grid load at 1600x900 (`flow.google.com/asb/…`, readable inside the page with `fetch(src)` → `createImageBitmap`); video tiles are 512x288. A tile's name is the `aria-label` of a button among its ancestors (skip 즐겨찾기 / 프롬프트 재사용 / 옵션 더보기). So thumbnails and title-card backgrounds can be composed on an OffscreenCanvas inside the Flow tab from the original images; only the finished PNG leaves the page, and nothing is downloaded.
