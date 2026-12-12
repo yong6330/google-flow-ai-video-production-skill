@@ -26,6 +26,7 @@ Read the reference files only when you reach that stage:
 9. **Name and fix in place.** Rename each generated tile to its cut name right away, and fix or restyle by editing the existing media (Flow 수정, `flow_edit_media`) instead of generating a new one. See `references/generation.md` §9.
 10. **Say what you changed and what you did not check.** Be plain about failures, partial results and unverified parts.
 11. **IMPORTANT: at most 2 generation jobs in flight, never a burst.** Submitting 11 Flow image jobs 3 s apart got all 11 rejected with "비정상적인 활동이 감지되었습니다" (unusual activity). Submit at most 2 jobs, wait until both have finished, check for failures, rest ~20 s, then submit the next 2 (`gen_batch.mjs` and `gen_video.mjs` do this by default and refuse more than 2). This applies to generation (images, videos, edits). Downloads/upscales of finished media are not limited (the user said so); they run one after another in the single tab anyway. If Flow flags activity again, stop all submissions and tell the user; never try to get around the check.
+12. **IMPORTANT: the edit must never make the picture shake.** No shake/punch/whip/RGB-split effects, no push-ins or zooms on line art, no re-upscaled sources, no stretched clips or frame-rate conversion, no stabilisers on AI clips. Measure camera jitter per clip before it goes into the cut and per cut after every render; a cut that measures worse than its source means the edit added the shake. See `references/editing.md` §3a.
 
 ## Pipeline
 

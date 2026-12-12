@@ -25,9 +25,63 @@ Rules marked ✔ were confirmed by the user during a real project; ✘ were reje
 
 - **Green-screen phone screens:** per-frame rectangle estimation jumps when a thumb crosses; track the **bezel rim** instead (e.g. ICP on the rim), or lock a single quad if the phone is static. Render the screen graphics yourself (real Korean/English glyphs, crisp); never use AI-rendered text. The thumb stays in front (mask by the key). Remove green fringes (feather only the key edge, despill the thumb and bezel). Screen timing (on/off, lock → call → missed call) is authored in the composite.
 - **Two-clip shots (head turn A→B):** hard cut plus a 1–2 frame smear. Cross-blending shows two faces. Stop clip B before any unwanted motion appears.
-- **Camera shake:** measure sub-pixel frame-to-frame shake per clip and remove only the high-frequency part (keep slow camera moves).
+- **Camera shake:** see §3a. Measure it and choose steady windows or clips; do not try to stabilise AI clips.
 - Bloom/flare or other flaws noted by generation: pick the clean window or trim.
 - A clip that walks in place: use it short, on the beat; do not slow it down.
+
+## 3a. Screen shake: measure it, never make it
+
+Viewers read even sub-pixel jitter on line art as "the whole picture is shaking", and the user rejected every kind of screen shake. On JUNE most of it came from the edit, not from the clips.
+
+**The edit must never** (each of these was measured adding shake):
+1. Add shake, punch zoom, whip blur or RGB split, not even on a fight or a collapse. Make the edit engine refuse them.
+2. Push in, pull out, `zoompan` or `perspective` on line art: resampling makes the ink lines shimmer (p90 0.5 → 0.9 px), and `zoompan` rounds to whole pixels and steps. If one zoom is unavoidable, render it at 4K and scale down once.
+3. Use sources that were already upscaled with their own jitter: Flow's 1080p upscale measured cam 0.2–0.4 px against 0.01–0.1 px for the 720p original. Use the originals and scale once, in the edit, with Lanczos.
+4. Stretch a clip (`setpts` slow-down + `fps`) or convert 24 → 30 fps: frames repeat irregularly (2–5 of every 12) and read as stutter-shake. Play clips 1:1 at their native fps; for a longer hold choose a longer source window. If slow motion is required, use `minterpolate=mi_mode=blend` to an exact frame count and check it.
+5. Run stabilisers (`deshake`, vidstab) on AI clips: the wobble is in the drawing, not the camera, and `deshake` made it worse.
+6. Chain several scale/crop steps, or crop on fractional or odd pixels: one scale per shot, crops on whole even pixels.
+
+**Measure twice, with `shake.mjs` below (1080p px).**
+- **Before a clip goes into the cut,** measure its source window. Use windows with **cam ≤ ~0.2 px**. Above ~0.7 px anyone sees it: pick another window or clip, or regenerate with "camera locked on a tripod, perfectly steady; the drawing's lines stay stable, no boiling". Falling snow and line boiling raise the per-block median and p90 but not cam, so judge by cam and look at the frames.
+- **After every render,** measure each cut in the finished file (frame ranges from the edit's dry run, 3 frames trimmed at each end so cuts and dissolves don't count) and compare with the source value. A cut worse than its source means the edit added the shake: find the filter. Send the per-cut table with the contact sheet. JUNE v2.8: cam ≤ 0.17 px for every cut except the snow shots the user chose (≤ 0.73).
+- **Repeated frames:** on a render without the grain layer (grain makes repeated frames differ), `tblend=all_mode=difference,signalstats` with YAVG ≈ 0 marks a repeat. Any repeat inside a moving shot is judder.
+
+```js
+// Camera shake and line boiling, in 1080p px. 6x4 blocks on a 480x270 gray copy, sub-pixel block matching frame to frame,
+// each block's path minus its 7-frame moving average (= only the high-frequency jiggle; smooth pans and zooms score ~0).
+// cam = jitter of the mean path of all blocks (the whole picture moving: judge cuts by this); per-block median and
+// p90 add local motion (falling snow, line boiling). Usage: node shake.mjs <file> [a-b ...]  (frame ranges)
+import { execFileSync } from "node:child_process";
+const W = 480, H = 270, B = 48, R = 4, K = 1920 / W;
+const [file, ...wins] = process.argv.slice(2);
+const sub = (l, c, r) => { const d = l - 2 * c + r; return d > 0 ? (l - r) / (2 * d) : 0; };
+for (const win of wins.length ? wins : ["0-1000000"]) {
+  const [a, b] = win.split("-").map(Number);
+  const raw = execFileSync("ffmpeg", ["-v", "error", "-i", file, "-vf", `trim=start_frame=${a}:end_frame=${b},setpts=PTS-STARTPTS,scale=${W}:${H},format=gray`, "-f", "rawvideo", "-"], { maxBuffer: 1 << 30 });
+  const n = raw.length / (W * H), fr = i => raw.subarray(i * W * H, (i + 1) * W * H);
+  const blocks = []; for (let gy = 0; gy < 4; gy++) for (let gx = 0; gx < 6; gx++) blocks.push([20 + gx * 75, 15 + gy * 62]);
+  const paths = blocks.map(() => [[0, 0]]);
+  for (let i = 1; i < n; i++) {
+    const P = fr(i - 1), Q = fr(i);
+    blocks.forEach(([x0, y0], bi) => {
+      const t = []; let best = [0, 0, Infinity];
+      for (let dy = -R; dy <= R; dy++) { t[dy + R] = []; for (let dx = -R; dx <= R; dx++) {
+        let s = 0; for (let y = y0; y < y0 + B; y += 2) for (let x = x0; x < x0 + B; x += 2) s += Math.abs(P[y * W + x] - Q[(y + dy) * W + x + dx]);
+        t[dy + R][dx + R] = s; if (s < best[2]) best = [dx, dy, s]; } }
+      const [bx, by] = best, row = t[by + R];
+      const sx = Math.abs(bx) < R ? sub(row[bx + R - 1], row[bx + R], row[bx + R + 1]) : 0;
+      const sy = Math.abs(by) < R ? sub(t[by + R - 1][bx + R], row[bx + R], t[by + R + 1][bx + R]) : 0;
+      const p = paths[bi].at(-1); paths[bi].push([p[0] + bx + sx, p[1] + by + sy]);
+    });
+  }
+  const mean = paths[0].map((_, j) => [0, 1].map(k => paths.reduce((s, q) => s + q[j][k], 0) / paths.length));
+  const jitter = p => { let e = 0; p.forEach((v, j) => { let sx = 0, sy = 0, c = 0;
+    for (let q = j - 3; q <= j + 3; q++) if (p[q]) { sx += p[q][0]; sy += p[q][1]; c++; }
+    e += (v[0] - sx / c) ** 2 + (v[1] - sy / c) ** 2; }); return Math.sqrt(e / p.length) * K; };
+  const jit = paths.map(jitter).sort((x, y) => x - y);
+  console.log(`cam ${jitter(mean).toFixed(2)}  median ${jit[12].toFixed(2)}  p90 ${jit[21].toFixed(2)}  px  frames ${win}`);
+}
+```
 
 ## 4. Grade and encode
 
@@ -56,7 +110,7 @@ Ask generation for it with: the cut number, the slot and the **used window** (e.
 
 ## Notes from the JUNE v2.1 → v2.2 review
 - **Cut on the sung line, measured, not on an assumed grid.** Spreading the lyrics evenly over 2.67 s slots put every cut ~1 s after the line it illustrates, and the user felt it at once. Measure the line starts: an official lyric video's text appearance (pixel bands in the text column per frame) is a good source; check its lag against the vocal on a sparse verse (mid/side energy: vocals sit in the middle). Here the lyric video lagged the voice by ~0.4 s and by more at the very end.
-- **IMPORTANT: no screen shaking, ever.** Never add shake, punch zoom, whip blur or RGB-split effects, not even "intentionally" on a fight or a collapse: the user called it 정신 사나워 and garbage. Also measure each clip's own camera jitter per second (`shake.mjs file@start-end`, 1080p px) and use only windows under ~0.7 px; check every cut of the render the same way (v2.3: max 0.4 px).
+- **IMPORTANT: no screen shaking, ever.** Never add shake, punch zoom, whip blur or RGB-split effects, not even "intentionally" on a fight or a collapse: the user called it 정신 사나워 and garbage. Also measure each clip's own camera jitter per second and check every cut of the render the same way (tool and limits: §3a).
 - **Caption timing from the official lyric video.** If one exists and it writes the words as they are sung, track the ink growth per line row (frame differencing on white pixels in the text area) to get each line's start and end; show a caption ~0.1 s before its first syllable and until the line is sung, not until the next cut. Read the text off those frames too: a guessed line order put the wrong lyric on the last line here.
 - **Deshake does not fix AI shake.** Most shake in generated clips is the drawing itself wobbling, not the camera; ffmpeg deshake made it slightly worse. Regenerate with "drawing's lines stay stable, no boiling" in the prompt, or use another clip.
 - **Story beats the user flagged as wrong here:** a character vanishing in a hard cut (use a long dissolve on a matched frame), two consecutive shots with the same framing (put a close-up between them), violent fights in a sad song (a quiet quarrel reads better), a leaving character smiling (show her back), an unmotivated turn (cut to what he hides as he turns). Write each cut's emotion beat before generating.
