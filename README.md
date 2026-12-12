@@ -55,11 +55,12 @@ flowchart LR
   F -- fails --> E
   F --> G[Rename and 1080p]
   G --> H[Beat-synced edit]
-  H --> I[FHD master]
+  H --> S[Frame and sound check]
+  S -- fails --> H
+  S --> I[FHD master]
   I --> J[9:16 versions]
   J --> K[4K]
-  K --> L[Sound check]
-  L --> M[Thumbnails per platform]
+  K --> M[Thumbnails per platform]
 ```
 
 | Stage | Output | Gate |
@@ -70,8 +71,8 @@ flowchart LR
 | 🖼️ Base images | One start frame per cut | You approve the look first |
 | 🎬 Video | One clip per cut at preview resolution | Frame-sequence QA passes |
 | ⬆️ Finalise | Renamed and upscaled to 1080p | Probe and similarity check |
-| ✂️ Edit | Beat-synced cut with subtitles and grade | Frame-by-frame check |
-| 📦 Deliver | FHD master, 9:16 full and under-60 s versions, 4K, sound check, a thumbnail per platform | Your approval at each step; sound measured before upload |
+| ✂️ Edit | Beat-synced cut with subtitles, grade and audio | Frame-by-frame and sound check |
+| 📦 Deliver | FHD master, 9:16 full and under-60 s versions, 4K, a thumbnail per platform | Your approval at each step |
 
 ---
 
@@ -84,7 +85,7 @@ flowchart LR
 | 💳 | Paid steps start only after the settings and the cost are known |
 | 👀 | Nothing is reported as good until frames from the final file have been viewed |
 | 🖥️ | FHD is approved before 4K, and the two are never chained |
-| 🔊 | Loudness, true peak and sync are measured on the final files before anything is uploaded |
+| 🔊 | Every render is checked for sound (loudness, true peak, sync) along with its frames, before approval |
 | 🗑️ | Rejected files are deleted right away |
 | 💧 | AI watermarks are never removed or covered |
 
@@ -152,9 +153,9 @@ AI 영상 한 편을 기획부터 4K 납품까지 끌고 가는 Claude Code 스�
 1. 컷 구성표를 먼저 쓰고 승인을 받습니다.
 2. 컷마다 시작 프레임을 만들고 룩을 먼저 확인받습니다.
 3. 영상을 만들고 프레임을 한 장씩 보며 검수합니다.
-4. 1080p로 올린 뒤 Python과 FFmpeg로 박자에 맞춰 편집합니다.
+4. 1080p로 올린 뒤 Python과 FFmpeg로 박자에 맞춰 편집하고, 렌더할 때마다 프레임과 소리(음량, 피크, 싱크)를 같이 검수합니다.
 5. FHD 승인을 받은 다음에 세로 버전(풀버전, 60초 이하)과 4K로 넘어갑니다.
-6. 올리기 전에 최종 파일의 소리(음량, 피크, 싱크)를 측정하고, 플랫폼별 썸네일을 만듭니다.
+6. 플랫폼별 썸네일을 만듭니다.
 
 설치는 위 Install 항목의 명령 세 줄이면 됩니다. Flow 자동화는 [google-flow-browser-mcp](https://github.com/yong6330/google-flow-browser-mcp)와 같이 쓰면 됩니다.
 
