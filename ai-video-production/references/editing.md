@@ -5,7 +5,7 @@ Rules marked ✔ were confirmed by the user during a real project; ✘ were reje
 ## 1. Pipeline structure
 
 - **One script, one cut table.** A single `edit.py OUT [T0 T1]` reads a cut table (clip, source start, start beat, end beat) as the only timeline source. Rendering is a frame loop (numpy compositing) piped into FFmpeg. Benefits: beat math, subtitles, typography, composites and grading reproduce from one place; partial renders (`T0 T1`) make quick tests; one option generates a derivative (`--vertical` 9:16, `--short` under 60 s). Cost: slow (≈6–7 min for 81 s FHD) and ordering bugs become on-screen bugs.
-- Before rendering any derivative **assert**: frames used = frames expected, subtitle windows do not overlap, and a changed start point also moves the previous cut's end (overlapping cuts put the previous cut in the first frame and shift audio sync).
+- Before rendering any derivative **assert**: frames used = frames expected, subtitle windows do not overlap, and a changed start point also moves the previous cut's end (overlapping cuts put the previous cut in the first frame and shift audio sync) and run the sound check (§4) on the same file.
 - **Beat snapping.** Keep BPM, first-beat time and the downbeat rule as constants; write cut boundaries as beat numbers: `t(n) = first_beat + n × period`. Cuts land on a bar's first beat; a lyric pick-up (half a beat early) pulls the cut half a beat earlier. Verify word timings in the lyric file against the vocal energy envelope. A first word was found attached to beat 0 incorrectly.
 - Keep the clips' **native frame rate** (24 fps) in the output; converting to 30 fps duplicates frames and judders. Keep playback speed 1.0.
 - Make cuts and effects by **frame index**, not rounded seconds, so an effect never lands a frame late.
@@ -35,6 +35,11 @@ Rules marked ✔ were confirmed by the user during a real project; ✘ were reje
 - Light, consistent grade: per-clip levels, split-tone, subtle red halation, light sharpen. Show a before/after still of a few cuts before applying it to the whole piece.
 - **Never cover or remove** the AI-provenance sparkle. Credit AI use on the end card (e.g. "AI FILM").
 - Keep intentional tight crops in derivatives; unzoom only awkward ones.
+- **Sound check is part of the edit review, not of delivery.** Run it on every render you show the user, together with the frame check, so problems are fixed before approval; once a video is uploaded its file cannot be replaced (the user asked "did you check the sound?" only after everything was online). Measure and report:
+  - source: codec, bitrate and bandwidth (energy above 16/18 kHz). A rip from a lyric video is AAC 128k with almost nothing above ~16 kHz, so ask for a better audio file in the brief.
+  - `ebur128=peak=true`: integrated loudness and true peak. A −1 dBFS sample-peak limiter still reached 0.0 dBTP after AAC; limit lower so the encoded file stays ≤ −1 dBTP.
+  - audio and video duration and `start_time`; `silencedetect` for gaps.
+  - the first 0.5 s of any cut that starts mid-song: a 0.25 s fade-in swallowed a first syllable sung 0.1 s in. Use ≤ 0.05 s, or start ≥ 0.3 s before the vocal.
 
 ## 5. Delivery order
 
@@ -44,7 +49,6 @@ Rules marked ✔ were confirmed by the user during a real project; ✘ were reje
 4. Derivatives (vertical/short) follow the same FHD → check → approve → 4K order. Run heavy renders one at a time; parallel FHD only with permission.
 5. Thumbnails, if requested, are separate deliverables, one per platform (see §7).
 6. Before saying "fixed", look at that exact segment in the **finished** file. Claims made without that check were corrected twice.
-7. Sound check on the final files before the user uploads anything (see §7): an uploaded video cannot have its file replaced.
 
 ## 6. When editing needs a new shot
 
@@ -68,16 +72,11 @@ Ask generation for it with: the cut number, the slot and the **used window** (e.
 
 - **Edit from the 720p originals, not Flow's 1080p upscale.** Measured: Flow's 1080p upscale jitters 0.2-0.4 px frame to frame while the 720p original is steady (0.01-0.1 px); viewers read it as the whole picture shaking. Download 720p, upscale in the edit with lanczos. Do not add perspective/zoompan push-ins on line art either: cubic resampling makes the ink lines shimmer (p90 jitter 0.5 -> 0.9 px). If one zoom is needed, render it at 4K and scale down.
 
-## 7. Derivatives, credits, 4K, thumbnails, sound (JUNE v2.8 delivery, Dec 2026)
+## 7. Derivatives, credits, 4K, thumbnails (JUNE v2.8 delivery, Dec 2026)
 
 - **Vertical (9:16) from a clean master.** Give the main edit a `--clean` switch (picture and grain only, no captions or title) and build the vertical from that file: the 4:3 centre of the 16:9 frame as a full-width band (1080x810 at y≈555), **plain black** around it (a blurred copy of the shot behind it was rejected), song title above the band, lyric captions under it, the outro credits laid out again for 9:16. Header below the top ~200 px, all type above the bottom ~20 %.
 - **Two vertical cuts:** the full piece (YouTube Shorts and Reels take up to 3 min) and an under-60 s cut. A 51 s excerpt that started at the bridge was rejected as too short; the under-60 s cut that was kept drops only the opening ~10 s and starts on a sung line, so the climax and the credits stay.
 - **Credits the user wanted:** director and producer names under the studio logo, in the same small font as the "FAN-MADE MV · AI FILM" line; the tools' logos (e.g. Claude, Google Flow) under that line with their backgrounds keyed out (chroma distance for a coloured mark, luma key for white-on-black art, dark wordmarks recoloured white on a dark frame). In vertical versions a credit row (studio logo | tool logos) stays on screen the **whole time**, under the captions and above the platform UI zone; the user asked for it after seeing it only at the end.
 - **4K = Lanczos upscale of the approved FHD** (`scale=3840:2160:flags=lanczos`, CRF 15, `-c:a copy`), one file at a time; then check the frame count and crop the type at 1:1. In zsh write `${3}:flags`, not `$3:flags`: zsh reads `:f` as a modifier and the filter breaks.
 - **Thumbnails, one per platform:** YouTube 1920x1080 JPG under 2 MB, keep the bottom-right (duration badge) clear; YouTube Shorts 1080x1920, type above the bottom ~20 %; Instagram feed 1080x1350 (4:5), the profile grid shows only the centre 3:4, so centre the type; Reels cover 1080x1920 with everything that matters inside the centre 3:4 (y 240–1680). Compose from the generated base images, not from 720p video frames. Check that every face stays inside each crop (the first 4:5 and 9:16 crops cut the man's face in half). A thin myeongjo title needs a same-colour stroke (3–4 px) to hold at thumbnail size; darken under the type with a gradient, not a box.
-- **Sound check before delivery. Uploads cannot be replaced.** The user asked "did you check the sound?" after everything was already online. Measure the final files and report the results with the delivery:
-  - source: codec, bitrate and bandwidth (energy above 16/18 kHz). A rip from a lyric video is AAC 128k with almost nothing above ~16 kHz, so ask for a better audio file in the brief.
-  - `ebur128=peak=true`: integrated loudness and true peak. A −1 dBFS sample-peak limiter still reached 0.0 dBTP after AAC; limit lower so the encoded file stays ≤ −1 dBTP.
-  - audio and video duration and `start_time`; `silencedetect` for gaps.
-  - the first 0.5 s of any cut that starts mid-song: a 0.25 s fade-in swallowed a first syllable sung 0.1 s in. Use ≤ 0.05 s, or start ≥ 0.3 s before the vocal.
 - **Upload text:** use the user's previous upload as the template (here: title `Artist - Song 4K (FMV)`; description = two-line intro, studio (year), roles, a Tools line, a tagline, hashtags; AI-content disclosure on). Instagram takes 5 hashtags per post.

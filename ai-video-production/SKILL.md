@@ -38,8 +38,8 @@ Read the reference files only when you reach that stage:
 | 4. Base images | one start frame per cut (end frame where the motion needs it) | user approves look first, then batch |
 | 5. Video | one 4-second-class clip per cut, preview resolution | frame-sequence QA passed |
 | 6. Finalise | rename, upscale approved clips to 1080p, place finals, trash the rest | files verified by probe + similarity to the preview |
-| 7. Edit | beat-synced cut, subtitles, typography, composite inserts, grade | frame-by-frame check of the render |
-| 8. Deliver | FHD master → user OK → derivatives (9:16 full + under 60 s) → 4K → sound check → thumbnails per platform → upload text | user approval at each step; sound measured before anything is uploaded |
+| 7. Edit | beat-synced cut, subtitles, typography, composite inserts, grade, audio | frame-by-frame check **and sound check** (loudness, true peak, sync) of every render shown to the user |
+| 8. Deliver | FHD master → user OK → derivatives (9:16 full + under 60 s) → 4K → thumbnails per platform → upload text | user approval at each step |
 
 ## How to work with the user
 
