@@ -15,7 +15,7 @@
 3. **Scale and perspective**: people keep relative height; feet planted; a person moving away shrinks smoothly; no sinking, no overlap with props.
 4. **Anatomy**: two arms/shoulders, hands with right finger count, sleeves put on correctly (jackets, doors).
 5. **Background integrity**: nothing appears or vanishes (signs, windows, objects, people, text); neighbouring elements of the moving object stay closed/unchanged.
-6. **Camera**: locked or ≤5 % drift; no shake, no zoom into faces.
+6. **Camera**: locked or ≤5 % drift; no shake, no zoom into faces. Measure it: `shake.mjs` (editing.md §3a) cam ≤ ~0.2 px at 1080p for the window the edit will use; note windows above that.
 7. **Required action** happens, at the right time (inside the part the edit will use), once.
 8. **Style**: line quality and palette preserved; no 3D/gloss, no drawn effect marks, no text, no subtitles.
 9. **Content**: nothing explicit; no brand marks.
