@@ -40,7 +40,7 @@ Read the reference files only when you reach that stage:
 | 5. Video | one 4-second-class clip per cut, preview resolution | frame-sequence QA passed |
 | 6. Finalise | rename, upscale approved clips to 1080p, place finals, trash the rest | files verified by probe + similarity to the preview |
 | 7. Edit | beat-synced cut, subtitles, typography, composite inserts, grade, audio | frame-by-frame check **and sound check** (loudness, true peak, sync) of every render shown to the user |
-| 8. Deliver | FHD master → user OK → derivatives (9:16 full + under 60 s) → 4K → thumbnails per platform → upload text | user approval at each step |
+| 8. Deliver | FHD master → user OK → derivatives (9:16 full + under 60 s) → 4K → thumbnails per platform → upload text → uploads in the user's Chrome (`references/editing.md` §8) | user approval at each step |
 
 ## How to work with the user
 
